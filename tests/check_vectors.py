@@ -144,9 +144,8 @@ m = E["member"]
 priv = serialization.load_der_private_key(dec(master, b64(m["member_priv_enc_b64"])), None)
 ok(ecies_open(m["wrapped"], priv) == b64(m["album_key_b64"]), "shared album: ECIES unwrap for member")
 h = hashlib.sha256(b64(m["member_pub_spki_b64"])).digest()
-n = int.from_bytes(h[:4], "big") * 3 + h[4] % 3
-code = str(n % 10 ** 10).zfill(10)
-ok(f"{code[:5]} {code[5:]}" == m["safety_code"], "safety code")
+code = str(int.from_bytes(h[:9], "big") % 10 ** 20).zfill(20)      # 20 digits since 2026-12 (was 10)
+ok(" ".join(code[i:i + 4] for i in range(0, 20, 4)) == m["safety_code"], "safety code")
 
 # --- device link by code: SPAKE2, RFC 9382 (P256-SHA256-HKDF-HMAC). Plain-integer P-256 written from the standard
 # (slow, not constant-time - fine for a check), so this does not depend on the JS library crypto.js loads.

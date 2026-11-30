@@ -1,7 +1,7 @@
 {
   "about": "Test vectors produced by crypto.js (see tests/make_vectors.mjs). Binary values: hex or base64.",
   "seed": "myalbums-crypto test vectors v1",
-  "crypto_js_sha256": "ffe5bcb6d35e23506b6550f57642d1e4a88e067f5d646722902694d243b37315",
+  "crypto_js_sha256": "c3123cf48aafa8973ef29363d865aa37e97f7dc58d7cc1adfa668f59263e8f42",
   "noble_p256_sha256": "c4e83fca5085bebe6dd26cb61ec38974b6cbb60bc356ac665802374acf99be1f",
   "deterministic": {
     "master_key_hex": "aeca9da602d7846b25727a0c58990cc04db2018b7d926feca2d59ea55cb51716",
@@ -73,20 +73,20 @@
   },
   "ecdh": {
     "member": {
-      "member_pub_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAED69/zeVjOUOOt32UjBVK4RpwwWcSGf5OAO+9BlXfvSkaWpR7KQLWBzKDPGEqyn6+yNvSDwoQVsIES6BXIwxlOw==",
-      "member_priv_enc_b64": "kjJpel7H1YDMOSLe+R+oTsE9EuDb8ocZ8ko+o1kXOk50mgfebpZz2FPKOHKSw0ItoK9b7W1tBn9gpJjIiOU4Rsb15LIPSP+dsp11J6zX4kH4mwN4FZ5dId6PyHWZG2FPvdHttm4YKg+o1aJaG058eBcs3VQoatr7hCP1jaC4ryZNplD2mVg2iz+mEsmP6ufcMXoqHWoJhpEEQlx2SlN/P2lN7A3ksw==",
+      "member_pub_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFVQQrDFpiuowmaoXyp1zQVlNL/wpoxxz6WOjW2TsVMSxKAOOScmoi3P+WH+9GfJSvKSyQ8cboMsRst3/fzpKMQ==",
+      "member_priv_enc_b64": "kjJpel7H1YDMOSLe+R+oTsE9EuDb8ocZ8ko+o1kXOk50mgfebpZz2FPKOHKSw0It0DvVhdqpiKYIylBWabm4epQWTcGdUhNtmxudOskP6Sz4mwN4FZ5H2rHuHH8qst9halKrPle4aTJGTpng+XOV9Alx7GfBh3GJE9aVRt407lspuMclFbRC9F/q38J54/IlTNJ2K0UDvKkeV28WSE4efG7a0SJpoQ==",
       "album_key_b64": "rH/FgGrq03y6RQ4RM+RrSz+UcwOB/UT88Cwr5ZAW7o4=",
-      "wrapped": "E1.BJZrVnHWKbpA0QZUeHfTQz4okFC6m+UNQCzlvYt32TSzxIvQ2t6JY5z1bgqj6gD+knYZlLz5T0vVBHpkjbtUH6s=.f/5AzeEZXpW2waGfL9hK3g==.7V9HL8y4C4gfSngz.y9M2lbK33q1iLvw96sJ/k81uHbPf5lcAB4YHnF6RlqW4ZDO2jF8oCzMEv/wimIbP",
-      "safety_code": "05512 95321",
-      "pub_from_priv_enc": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAED69/zeVjOUOOt32UjBVK4RpwwWcSGf5OAO+9BlXfvSkaWpR7KQLWBzKDPGEqyn6+yNvSDwoQVsIES6BXIwxlOw=="
+      "wrapped": "E1.BCn+oFcrKfbijaU4r0X8i11ZOpayED/K5o7Mf0EzklmklPIzPki/JjWDRQxDExMZFbj8V8tnP0tXEI+Hl1x1TSI=.f/5AzeEZXpW2waGfL9hK3g==.7V9HL8y4C4gfSngz.bS66OxM6WWr0DXsFYPxEvn9PKUuIXa+qZJlSCRr2g3JK6OsfNfPFgGosmaQoUTAO",
+      "safety_code": "6417 2169 9754 0305 2973",
+      "pub_from_priv_enc": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFVQQrDFpiuowmaoXyp1zQVlNL/wpoxxz6WOjW2TsVMSxKAOOScmoi3P+WH+9GfJSvKSyQ8cboMsRst3/fzpKMQ=="
     },
     "heir": {
-      "heir_pub_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsdaOjJ6i3xjhtGiYmJR5wl15b5SRKb1fsW5M1BqbrX0hUJl2WGiGl3TCuxL1Ph7aB8t9v3kAUBkCGCmMWSkIGw==",
-      "heir_priv_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgJMij/RMUF6iV5RMfQJuMbfUacoVkwIpnLe67nhQRo+uhRANCAASx1o6MnqLfGOG0aJiYlHnCXXlvlJEpvV+xbkzUGputfSFQmXZYaIaXdMK7EvU+HtoHy32/eQBQGQIYKYxZKQgb",
-      "heir_code": "0832 4324 8428 0116",
+      "heir_pub_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEuLLXLkcX1JhCDNm3Pf2+yVwWAmX/O51ABGtDGTWpeWA2raWOOdZS8xpcfOVXiWBFLvNH5xYBizoXQxHvwMKpgw==",
+      "heir_priv_pkcs8_b64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgHrK6hastrSAmHN14HUhmph74Jv2F5OfWUGwices1clyhRANCAAS4stcuRxfUmEIM2bc9/b7JXBYCZf87nUAEa0MZNal5YDatpY451lLzGlx85VeJYEUu80fnFgGLOhdDEe/AwqmD",
+      "heir_code": "7623 6273 3489 8142",
       "env": "Z+dqjgqhnmcyugbgM/gfWX+SKAfxlg7qm5POVyqnbaxEpuUbWKRkvfLNYeHQ706KpopnybPoShHRLPtZ",
       "share_b": "I0GxgpzPqdyUa4ehBXdzo5wTGM6BDfeEWD/gXoeuT+Y=",
-      "share_a_enc": "E1.BAxV3SwMwiokn5HziDdqYDeRzqGg9Fm2dOQIu3AlPME1h8n1WyJGyPBZWIYy14oSCa2WqrbBDD3xZX24uFDZ3tY=.VfzsfkS8eASjVI8M4HDrxA==.T+4JU8CjhTtWYrjm.5a7NabDZOg6GrEiQxW8r/gJ+pl4sw4qCOn6YsD8H8lE/yLvYRxCUOoAjoa7l0s7F"
+      "share_a_enc": "E1.BLFrzx1hfWaO/IHSb7sU9tgkxc97CmdFvBVjfPguNr7WXTnB+TKEpa3Oa3uTqktqZqXHVDN1KKRJUjp4kNrk2Go=.VfzsfkS8eASjVI8M4HDrxA==.T+4JU8CjhTtWYrjm./EPJjbX+VWvuX7klTuQ8q2La2jG2Khk75IL/lii814gMNfd8oi0VM4xkPTsh1CVj"
     }
   }
 }

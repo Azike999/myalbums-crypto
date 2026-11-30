@@ -76,8 +76,11 @@ It is used for a shared-album key sent to a member and half A for the trusted pe
 master key was sent to a new device this way too; now that is done by code (3.8).
 
 ### 3.7 Digits that detect public-key substitution
-- **Shared-album safety code:** 10 digits from SHA-256 of the member's public key (about 33 bits). It is the same on
-  both screens and is compared by voice.
+- **Shared-album safety code:** 20 digits (five groups of 4) from the first 9 bytes of SHA-256 of the member's public
+  key (about 66 bits; 10 digits, about 33 bits, before December 2026). It is the same on both screens and is compared
+  by voice. The member computes their code from **their own private** key (`pubFromPrivEnc`, checked against the
+  server's copy with `samePub`) instead of taking the public key from the server: otherwise a server that substituted
+  its own key for both sides would get matching digits.
 - **Device link:** until 27 November 2026, 4 digits from SHA-256 of the new device's public key were compared. Now
   it is not a comparison but a 6-digit code that the user types in (3.8).
 - **Trusted-person code** (`heirCode`): 16 digits from the first 8 bytes of SHA-256 of the trusted person's public
@@ -271,7 +274,9 @@ Only on the user's own action, and only for their own file:
    - **trusted person:** since 27 November 2026 the envelope is sealed only after comparing 16 digits (section 8).
      Envelopes sealed earlier were made without a comparison: a server holding B could have substituted its own key
      then. To be safe, the trusted person can be set up again;
-   - **shared album:** the 10-digit safety code is shown, but comparing it is optional.
+   - **shared album:** the safety code (20 digits since December 2026) is shown, but comparing it is optional.
+     Before December 2026 the member computed it from the public key the server sent, so a server could substitute
+     its own key for both sides and the digits would match; albums joined before then can be recreated to be safe.
 4. **Metadata is visible** (section 9): sizes, timing, the shared-album social graph, reminder dates.
 5. **The recovery code is the key itself** (256 bits, no password). Whoever sees it has everything.
 6. **An unlocked phone** with Telegram open opens the library unless the app lock is on (3.9). Secret albums require

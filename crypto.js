@@ -410,11 +410,33 @@ window.PBCrypto = (function () {
       const k = await eciesKey(priv, await subtle.importKey("raw", b64dec(e), ECDH, false, []), b64dec(s));
       return keyPair(new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: b64dec(i) }, k, b64dec(c))));
     },
-    // код безопасности: одинаков на экранах владельца и участника; сверяют голосом, если сомневаются
+    /* Код безопасности: одинаков на экранах владельца и участника; сверяют голосом, если сомневаются.
+       Аудит безопасности 30.11.2026 (C2): было 10 цифр (~33 бита) — подменный ключ с тем же кодом подбирался за часы;
+       теперь 20 цифр (~66 бит), пятью группами по 4. Участник считает код от ключа, выведенного из СВОЕЙ закрытой
+       половины (ensureMyPair в app.js), а не от присланного сервером, — иначе подмену сервером код не ловил. */
     safetyCode: async (pubB64) => {
       const h = new Uint8Array(await subtle.digest("SHA-256", b64dec(pubB64)));
-      const n = (((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0) * 3 + (h[4] % 3);
-      return String(n % 1e10).padStart(10, "0").replace(/(\d{5})(\d{5})/, "$1 $2");
+      let n = 0n; for (let i = 0; i < 9; i++) n = (n << 8n) | BigInt(h[i]);
+      return String(n % 100000000000000000000n).padStart(20, "0").replace(/(\d{4})(?=\d)/g, "$1 ");
+    },
+    // Один и тот же открытый ключ? Сравниваем саму точку кривой, а не текст SPKI (разные браузеры могли записать иначе).
+    samePub: async (aB64, bB64) => {
+      try {
+        const raw = async (p) => new Uint8Array(await subtle.exportKey("raw", await subtle.importKey("spki", b64dec(p), ECDH, true, [])));
+        const a = await raw(aB64), b = await raw(bB64);
+        return a.length === b.length && a.every((x, i) => x === b[i]);
+      } catch (_) { return false; }
+    },
+    /* Устройство доказывает серверу, что держит закрытую половину пары человека (её отпирает только основной ключ):
+       HMAC(ECDH(своя закрытая, разовая открытая сервера), «myalbums-devproof-v1|» + число сервера). Сервер считает то же
+       по открытой половине человека; ни ключа, ни закрытой половины не получает (app/devices.py, аудит 30.11.2026). */
+    devProof: async (priv, ephB64, nonceB64) => {
+      const eph = await subtle.importKey("raw", b64dec(ephB64), ECDH, false, []);
+      const shared = await subtle.deriveBits({ name: "ECDH", public: eph }, priv, 256);
+      const hk = await subtle.importKey("raw", shared, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const tag = new TextEncoder().encode("myalbums-devproof-v1|"), nonce = b64dec(nonceB64);
+      const msg = new Uint8Array(tag.length + nonce.length); msg.set(tag); msg.set(nonce, tag.length);
+      return b64enc(new Uint8Array(await subtle.sign("HMAC", hk, msg)));
     },
     /* ---- вход с устройства без Телеграма (12.11.2026, app/devices.py), с 27.11.2026 — по коду (SPAKE2, см. выше).
        A — новое устройство: linkCode → linkStart (сообщение серверу) → … → linkFinish (основной ключ).
