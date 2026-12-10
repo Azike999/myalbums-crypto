@@ -246,5 +246,23 @@ B = b64(he["share_b"])
 Ekey = bytes(x ^ y for x, y in zip(A, B))
 ok(dec(Ekey, b64(he["env"])) == master, "trusted person: (A xor B) opens envelope -> master")
 
+# heir copy (family tree): the key opened from the envelope tags copied photos with the owner's dedup key
+hc = D["heir_copy"]
+owner_key = dec(Ekey, b64(he["env"]))
+htag = hmac.new(dedup_key(owner_key), hc["label_utf8"].encode(), hashlib.sha256).digest()
+ok(base64.b64encode(htag).decode() == hc["dedup_tag_b64"], "heir copy: tag = HMAC(SHA-256(owner key||'dedup'), 'myalbums-heirq|owner|photo')")
+ok(dec(owner_key, b64(hc["encrypt_bytes_b64"])).decode() == D["encrypt_bytes"]["plaintext_utf8"], "heir copy: AES-GCM with the owner key")
+
+# linking accounts by QR: fingerprint = 20-digit safety code of the shower's key; proof = HMAC-SHA256(secret, scanner key)
+K = E["kin_link"]
+fh = hashlib.sha256(b64(K["shower_pub_spki_b64"])).digest()
+f20 = str(int.from_bytes(fh[:9], "big") % 10 ** 20).zfill(20)
+ok(" ".join(f20[i:i + 4] for i in range(0, 20, 4)) == K["fingerprint"], "kin QR: fingerprint = SHA-256(pub)[:9] mod 10^20")
+ok(len(b64(K["secret_b64"])) == 16, "kin QR: secret = 16 bytes")
+proof = hmac.new(b64(K["secret_b64"]), b64(K["scanner_pub_spki_b64"]), hashlib.sha256).digest()
+ok(base64.b64encode(proof).decode() == K["proof_b64"], "kin QR: proof = HMAC-SHA256(secret, scanner SPKI bytes)")
+alt = hmac.new(b64(K["secret_b64"]), b64(K["shower_pub_spki_b64"]), hashlib.sha256).digest()
+ok(not hmac.compare_digest(alt, b64(K["proof_b64"])), "kin QR: proof does not fit another key")
+
 print(f"{fails} FAILED, {oks} passed" if fails else f"all {oks} checks passed")
 sys.exit(1 if fails else 0)

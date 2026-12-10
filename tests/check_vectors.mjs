@@ -92,6 +92,21 @@ ok(await C.dedupTag(new TextEncoder().encode(D.dedup_tag.data_utf8)) === D.dedup
   const priv = await webcrypto.subtle.importKey("pkcs8", fromB64(h.heir_priv_pkcs8_b64), { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
   ok(hex(fromB64(await C.heirOpen(h.env, h.share_b, h.share_a_enc, priv))) === D.master_key_hex, "trusted person: A + B -> master key");
   ok(await C.heirCode(h.heir_pub_spki_b64) === h.heir_code && /^\d{4} \d{4} \d{4} \d{4}$/.test(h.heir_code), "trusted person: 16-digit check code");
+  // heir copy: the key rebuilt from the opened envelope (keyFrom) tags and decrypts exactly like the owner's master key
+  const hc = D.heir_copy, label = new TextEncoder().encode(hc.label_utf8);
+  const ok_ = await C.keyFrom(await C.heirOpen(h.env, h.share_b, h.share_a_enc, priv));
+  ok(await C.dedupTag(label, ok_) === hc.dedup_tag_b64 && await C.dedupTag(label) === hc.dedup_tag_b64, "heir copy: keyFrom(heirOpen(...)) -> same dedup tag as the owner's key");
+  ok(new TextDecoder().decode(await C.decryptBytes(fromB64(hc.encrypt_bytes_b64), ok_)) === D.encrypt_bytes.plaintext_utf8, "heir copy: keyFrom key decrypts");
+}
+{ // linking accounts by QR: fingerprint of the shower's key, HMAC proof of the scanner's key
+  const K = E.kin_link;
+  ok(await C.safetyCode(K.shower_pub_spki_b64) === K.fingerprint && /^\d{4}( \d{4}){4}$/.test(K.fingerprint), "kin QR: fingerprint = 20-digit safety code of the shower's key");
+  ok(fromB64(K.secret_b64).length === 16 && fromB64(C.kinSecret()).length === 16, "kin QR: the secret is 16 random bytes");
+  ok(await C.kinProof(K.secret_b64, K.scanner_pub_spki_b64) === K.proof_b64, "kin QR: kinProof = HMAC-SHA256(secret, scanner key)");
+  ok(await C.kinCheck(K.secret_b64, K.scanner_pub_spki_b64, K.proof_b64) === true, "kin QR: kinCheck accepts the right key");
+  ok(await C.kinCheck(K.secret_b64, K.shower_pub_spki_b64, K.proof_b64) === false, "kin QR: a substituted scanner key is refused");
+  ok(await C.kinCheck(C.kinSecret(), K.scanner_pub_spki_b64, K.proof_b64) === false, "kin QR: a proof made without the secret is refused");
+  ok(await C.kinCheck(K.secret_b64, K.scanner_pub_spki_b64, "not base64 %%%") === false, "kin QR: broken base64 -> false, no exception");
 }
 console.log(fails ? `${fails} FAILED, ${oks} passed` : `all ${oks} checks passed`);
 process.exit(fails ? 1 : 0);

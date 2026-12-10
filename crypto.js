@@ -493,6 +493,16 @@ window.PBCrypto = (function () {
       const pub = await subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: j.x, y: j.y }, ECDH, true, []);
       return b64enc(await subtle.exportKey("spki", pub));
     },
+    /* ---- связь родственников по QR (семейное древо, 10.12.2026, app/kin.py). Показавший QR кладёт в ссылку после «#»
+       (на сервер она не уходит) отпечаток своего открытого ключа и случайный секрет 16 байт. Сканирующий отвечает своим
+       открытым ключом и подписью HMAC-SHA256(секрет, байты ключа); телефон показавшего проверяет её до подтверждения.
+       Сервер секрета не видел — подменить ключ сканирующего так, чтобы подпись сошлась, он не может. */
+    kinSecret: () => b64enc(crypto.getRandomValues(new Uint8Array(16))),
+    kinProof: async (secretB64, pubB64) => b64enc(await hmac(b64dec(secretB64), b64dec(pubB64))),
+    kinCheck: async (secretB64, pubB64, proofB64) => {
+      try { return sameBytes(await hmac(b64dec(secretB64), b64dec(pubB64)), b64dec(proofB64)); } catch (_) { return false; }   // битый base64 — «не сошлось»
+    },
+    keyFrom: async (rawB64) => keyPair(b64dec(rawB64)),   // пара ключей из сырого ключа (то же, что fileKey)
     b32dec, b32enc,
   };
 

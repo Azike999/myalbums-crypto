@@ -1,6 +1,6 @@
 # My Albums — how the encryption works
 
-[Русский](SPEC.md) · as of 28 November 2026 · `crypto.js` SHA-256 `ffe5bcb6…3b37315`
+[Русский](SPEC.md) · as of 10 December 2026 · `crypto.js` SHA-256 `866b3f3e…f414206`
 
 Everything below is taken from the code, not from memory. The formats are checked against `test_vectors.json` by two
 independent programs (`tests/`). If the code and this text ever disagree, the code is right. Please tell us
@@ -87,6 +87,9 @@ master key was sent to a new device this way too; now that is done by code (3.8)
   key (about 53 bits). The trusted person computes their code from **their own private** key (`pubFromPrivEnc`),
   not from the public key the server reports. Otherwise a dishonest server could show both people the same digits
   of a substituted key.
+- **Fingerprint in the family QR code** (since December 2026, 8.1): the same 20 digits as the safety code
+  (`safetyCode`, about 66 bits), but nobody compares them by eye: the scanning phone checks them against the key the
+  server sent.
 
 ### 3.8 Linking a device by code: SPAKE2 (since 27 November 2026)
 The standard **SPAKE2, RFC 9382**, suite `SPAKE2-P256-SHA256-HKDF-HMAC`, with the RFC's points M and N (section 6).
@@ -209,6 +212,26 @@ server releases it. The trusted person (`heirOpen`) opens A with their private k
 get the master key. Before sealing, the owner and the trusted person compare 16 digits (3.7) by phone or in person.
 The owner's phone wraps half A only after "Codes match". Before 27 November 2026 sealing happened automatically,
 without a comparison (section 10).
+
+### 8.1 Family tree: linking by QR code and the line of heirs (since December 2026)
+**Linking accounts by QR code.** Only someone whose account was linked in person with a QR code can be an heir. The
+person showing the QR code puts **after `#`** in the link (this part never reaches the server) the fingerprint of
+their public key, the 20 digits of `safetyCode` (about 66 bits, 3.7), and a random secret `kinSecret` (16 bytes). The
+person scanning fetches the shower's key from the server and compares it with the fingerprint: if it differs, nothing
+is sent. If it matches, they answer with their own public key and `kinProof` = HMAC-SHA256(secret, their SPKI key
+bytes). The shower's phone checks the proof (`kinCheck`, compared without early exit; broken base64 = "does not
+match") and only then asks the person "is this them?". The server never saw the secret, so it cannot substitute the
+scanner's key with a matching proof; the shower's key is protected by the fingerprint. The phone keeps the checked key
+in the encrypted catalog.
+
+**Line of heirs.** Up to three people in order, each with their own envelope under the scheme in section 8 (C, B,
+wrapped A). Half A is wrapped to the **`pub` from the encrypted catalog**, the key checked by QR, not to a key the
+server sends: the server's answer (`/api/heirq/pubs`) is only a cross-check; if it differs from the catalog, the phone
+does not seal. The server stores the envelopes, the line and the dates and cannot open an envelope (it lacks A). When
+the period ends, the server releases B to the person whose turn it is; the heir opens the master key (`heirOpen`) and
+rebuilds a key from it (`keyFrom`, same as `fileKey`). When accepting the archive, the heir's phone tags every copied
+photo with HMAC(owner key, "myalbums-heirq|<owner>|<photo>") (3.4), so a repeat after an interruption makes no
+duplicates. Vectors: `heir_copy` and `kin_link` in `test_vectors.json`.
 
 ## 9. What the server sees in plaintext
 

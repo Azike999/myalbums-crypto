@@ -54,6 +54,13 @@ export async function deterministic(C) {
   const pin = "258047", lk = await C.lockDerive(pin), tok = C.lockToken();
   v.app_lock = { pin, pbkdf2_iterations: 300000, salt_b64: lk.salt, ver_b64: lk.ver, sealed_b64: await C.lockSeal(lk.kek),
                  master_tag_b64: await C.lockMk(), bio_token_b64: tok, bio_sealed_b64: await C.lockSeal(await C.tokenKek(tok)) };
+
+  // heir copy (family tree, December 2026): the heir opens the envelope (heirOpen -> raw owner key), rebuilds the key
+  // with keyFrom (same as fileKey) and tags each copied photo with HMAC(owner key, "myalbums-heirq|<owner>|<photo>"),
+  // so an interrupted and repeated copy makes no duplicates. Here the owner key is the master key above.
+  const ok_ = await C.keyFrom(C.exportB64()), label = "myalbums-heirq|8301|42";
+  v.heir_copy = { key: "master_key_hex", label_utf8: label, dedup_tag_b64: await C.dedupTag(new TextEncoder().encode(label), ok_),
+                  encrypt_bytes_b64: b64(await C.encryptBytes(text, ok_)) };
   return v;
 }
 
@@ -70,6 +77,12 @@ export async function ecdh(C) {
   const heir = { pub: b64(await webcrypto.subtle.exportKey("spki", kp.publicKey)), priv: b64(await webcrypto.subtle.exportKey("pkcs8", kp.privateKey)) };
   const seal = await C.heirSeal(heir.pub);
   v.heir = { heir_pub_spki_b64: heir.pub, heir_priv_pkcs8_b64: heir.priv, heir_code: await C.heirCode(heir.pub), ...seal };
+  // linking two accounts by QR (family tree): the person showing the QR puts the fingerprint of their public key
+  // (safetyCode, 20 digits) and a 16-byte secret after "#"; the person scanning answers with their public key and
+  // kinProof = HMAC-SHA256(secret, key bytes). Here the shower is the heir key above and the scanner is the member key.
+  const secret = C.kinSecret();
+  v.kin_link = { shower_pub_spki_b64: heir.pub, fingerprint: await C.safetyCode(heir.pub), secret_b64: secret,
+                 scanner_pub_spki_b64: user.pub, proof_b64: await C.kinProof(secret, user.pub) };
   return v;
 }
 
