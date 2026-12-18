@@ -147,6 +147,22 @@ h = hashlib.sha256(b64(m["member_pub_spki_b64"])).digest()
 code = str(int.from_bytes(h[:9], "big") % 10 ** 20).zfill(20)      # 20 digits since 2026-12 (was 10)
 ok(" ".join(code[i:i + 4] for i in range(0, 20, 4)) == m["safety_code"], "safety code")
 
+# --- shared album key confirmed by the giver (E2, since 2026-12-18): E1 + giver public key + HMAC over album id,
+# member point and the E1 wrap, keyed by HKDF(ECDH(member priv, giver pub), "myalbums-wrap-v1")
+import hmac as _hmac
+m2 = E["member_e2"]
+mpriv = serialization.load_der_private_key(dec(master, b64(m2["member_priv_enc_b64"])), None)
+_v, eph, salt_, iv_, ct_, by, mac = m2["wrapped"].split(".")
+e1 = ".".join(["E1", eph, salt_, iv_, ct_])
+giver = serialization.load_der_public_key(b64(by))
+mk = HKDF(hashes.SHA256(), 32, None, b"myalbums-wrap-v1").derive(mpriv.exchange(ec.ECDH(), giver))
+point = serialization.load_der_public_key(b64(m2["member_pub_spki_b64"])).public_bytes(
+    serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+msg = ("myalbums-wrap-v1|%d|" % m2["album_id"]).encode() + point + ("|" + e1).encode()
+ok(by == m2["giver_pub_spki_b64"] and _hmac.compare_digest(_hmac.new(mk, msg, hashlib.sha256).digest(), b64(mac)),
+   "shared album E2: giver's confirmation (HMAC over ECDH)")
+ok(ecies_open(e1, mpriv) == b64(m2["album_key_b64"]), "shared album E2: album key inside")
+
 # --- device link by code: SPAKE2, RFC 9382 (P256-SHA256-HKDF-HMAC). Plain-integer P-256 written from the standard
 # (slow, not constant-time - fine for a check), so this does not depend on the JS library crypto.js loads.
 P_ = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff

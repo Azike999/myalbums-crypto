@@ -62,6 +62,13 @@ ok(await C.dedupTag(new TextEncoder().encode(D.dedup_tag.data_utf8)) === D.dedup
   ok(await C.safetyCode(m.member_pub_spki_b64) === m.safety_code, "shared album: safety code");
   ok(await C.pubFromPrivEnc(m.member_priv_enc_b64) === m.member_pub_spki_b64 && m.pub_from_priv_enc === m.member_pub_spki_b64, "own public key derived from own private key");
 }
+{
+  const m = E.member_e2, priv = await C.openUserPriv(m.member_priv_enc_b64);
+  const w = await C.unwrapChecked(m.wrapped, priv, m.member_pub_spki_b64, m.album_id);
+  ok(C.rawB64(w.key) === m.album_key_b64 && w.by === m.giver_pub_spki_b64, "shared album E2: key confirmed by the giver");
+  let threw = false; try { await C.unwrapChecked(m.wrapped, priv, m.member_pub_spki_b64, m.album_id + 1); } catch { threw = true; }
+  ok(threw, "shared album E2: the same wrap for another album -> refused");
+}
 { // device link by code: SPAKE2 (RFC 9382) - first the official test vectors of the RFC, then ours
   const R = JSON.parse(fs.readFileSync(new URL("./rfc9382_vectors.json", import.meta.url), "utf8")).vectors;
   for (const r of R) {

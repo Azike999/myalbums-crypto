@@ -75,6 +75,14 @@ Serialised as `E1.<sender public key, 65 bytes>.<salt>.<IV>.<ciphertext>`, each 
 It is used for a shared-album key sent to a member and half A for the trusted person (8). Until 27 November 2026 the
 master key was sent to a new device this way too; now that is done by code (3.8).
 
+**`E2` - shared album key with confirmation (since 2026-12-18).** `E2.<E1 parts>.<giver's public key, SPKI>.<HMAC>`:
+HMAC-SHA256 keyed with `HKDF-SHA256(ECDH(giver private, member public), zero salt, info "myalbums-wrap-v1")` over
+`"myalbums-wrap-v1|<album id>|" + member point (65 bytes) + "|" + the E1 record`. The server holds neither private key,
+so it can neither forge the confirmation nor move the wrap to another album. A member accepts a new album only if the
+confirmation verifies, the album description decrypts, and the giver is the member (joined by link) or a person whose
+public key the phone pinned on first contact (in the encrypted catalogue) and it matches. Unconfirmed `E1` wraps are
+accepted until 2027-01-15, from older app versions.
+
 ### 3.7 Digits that detect public-key substitution
 - **Shared-album safety code:** 20 digits (five groups of 4) from the first 9 bytes of SHA-256 of the member's public
   key (about 66 bits; 10 digits, about 33 bits, before December 2026). It is the same on both screens and is compared

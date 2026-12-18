@@ -404,8 +404,31 @@ window.PBCrypto = (function () {
       const ct = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, k, albumKey.raw));
       return "E1." + [new Uint8Array(await subtle.exportKey("raw", eph.publicKey)), salt, iv, ct].map(b64enc).join(".");
     },
+    /* Аудит В5 (18.12.2026): ключ альбома, подтверждённый тем, кто открыл доступ. E2 = обёртка E1 + открытая половина
+       открывшего (by) + HMAC(ключ из ECDH(закрытая открывшего, открытая участника), номер альбома | точка участника |
+       обёртка E1). Сервер ни одной закрытой половины не знает — подделать подтверждение не может. Участник проверяет
+       тем же ECDH(своя закрытая, by) и сверяет by с запомненным ключом открывшего (app.js, index.pins). Свою копию
+       (вошёл по ссылке, снял пароль) человек подтверждает сам себе: by = его же открытая половина. */
+    wrapSigned: async (albumKey, memberPubB64, myPriv, myPubB64, sid) => {
+      const e1 = await self_().wrapForMember(albumKey, memberPubB64);
+      const mac = await wrapMac(myPriv, memberPubB64, sid, e1, memberPubB64);
+      return "E2." + e1.slice(3) + "." + myPubB64 + "." + mac;
+    },
+    /* E2 → { key, by } (by — открытая половина подтвердившего, подтверждение проверено); E1 → { key, by: "" }.
+       Неверное подтверждение — ошибка. */
+    unwrapChecked: async (wrapped, myPriv, myPubB64, sid) => {
+      const parts = String(wrapped).split(".");
+      if (parts[0] === "E1") return { key: await self_().unwrapForMe(wrapped, myPriv), by: "" };
+      if (parts[0] !== "E2" || parts.length !== 7) throw new Error("не тот формат ключа");
+      const e1 = "E1." + parts.slice(1, 5).join("."), by = parts[5];
+      const mac = await wrapMac(myPriv, by, sid, e1, myPubB64);
+      if (mac !== parts[6]) throw new Error("ключ альбома не подтверждён");
+      return { key: await self_().unwrapForMe(e1, myPriv), by };
+    },
     unwrapForMe: async (wrapped, priv) => {
-      const [v, e, s, i, c] = String(wrapped).split(".");
+      const parts = String(wrapped).split(".");
+      if (parts[0] === "E2" && parts.length === 7) return self_().unwrapForMe("E1." + parts.slice(1, 5).join("."), priv);
+      const [v, e, s, i, c] = parts;
       if (v !== "E1") throw new Error("не тот формат ключа");
       const k = await eciesKey(priv, await subtle.importKey("raw", b64dec(e), ECDH, false, []), b64dec(s));
       return keyPair(new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: b64dec(i) }, k, b64dec(c))));
@@ -513,6 +536,23 @@ window.PBCrypto = (function () {
     const hk = await subtle.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
     return subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: new TextEncoder().encode("myalbums-shared-v1") },
                             hk, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  /* Подтверждение обёртки E2: ECDH(своя закрытая, открытая другой стороны) → HKDF «myalbums-wrap-v1» → HMAC.
+     otherPub — открытая половина другой стороны (у открывшего — участника, у участника — открывшего), memberPub — точка
+     участника, которую подтверждение связывает с обёрткой и номером альбома. */
+  function self_() { return window.PBCrypto; }   // свои же функции из возвращённого объекта (он создаётся ниже)
+  async function wrapMac(priv, otherPubB64, sid, e1, memberPubB64) {
+    const other = await subtle.importKey("spki", b64dec(otherPubB64), ECDH, false, []);
+    const bits = await subtle.deriveBits({ name: "ECDH", public: other }, priv, 256);
+    const hk = await subtle.importKey("raw", bits, "HKDF", false, ["deriveBits"]);
+    const mk = new Uint8Array(await subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32),
+                                                        info: new TextEncoder().encode("myalbums-wrap-v1") }, hk, 256));
+    const k = await subtle.importKey("raw", mk, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const point = new Uint8Array(await subtle.exportKey("raw", await subtle.importKey("spki", b64dec(memberPubB64), ECDH, true, [])));
+    const head = new TextEncoder().encode("myalbums-wrap-v1|" + String(sid) + "|"), tail = new TextEncoder().encode("|" + e1);
+    const msg = new Uint8Array(head.length + point.length + tail.length);
+    msg.set(head); msg.set(point, head.length); msg.set(tail, head.length + point.length);
+    return b64enc(new Uint8Array(await subtle.sign("HMAC", k, msg)));
   }
   async function pbkdf2(password, salt) {
     const base = await subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFKC")), "PBKDF2", false, ["deriveBits"]);

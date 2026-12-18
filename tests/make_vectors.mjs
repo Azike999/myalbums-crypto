@@ -83,6 +83,12 @@ export async function ecdh(C) {
   const secret = C.kinSecret();
   v.kin_link = { shower_pub_spki_b64: heir.pub, fingerprint: await C.safetyCode(heir.pub), secret_b64: secret,
                  scanner_pub_spki_b64: user.pub, proof_b64: await C.kinProof(secret, user.pub) };
+  // shared album key confirmed by whoever gave access (E2, since 18.12.2026): E1 wrap + giver's public key +
+  // HMAC-SHA256(HKDF(ECDH(giver priv, member pub), info "myalbums-wrap-v1"), "myalbums-wrap-v1|<album id>|" + member
+  // point + "|" + E1). Here the giver is a second key pair of the same person and the album id is 42.
+  const giver = await C.newUserPair();
+  v.member_e2 = { giver_pub_spki_b64: giver.pub, album_id: 42, member_pub_spki_b64: user.pub, member_priv_enc_b64: user.priv_enc,
+                  album_key_b64: sh.raw, wrapped: await C.wrapSigned(sh.key, user.pub, giver.priv, giver.pub, 42) };
   return v;
 }
 
