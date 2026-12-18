@@ -64,9 +64,12 @@ cannot link a photo to its copy in another album. For large files the HMAC is co
 (`dedupStream`, JavaScript SHA-256). The result equals the one-shot HMAC, and the tests check that.
 
 ### 3.5 Passwords: secret album, password-locked shared album, guest link code
-`PBKDF2-HMAC-SHA256`, 300,000 iterations, 16-byte random salt, password normalised with NFKC. The 32-byte result is an
-AES-GCM key that wraps the 32-byte album key (3.1). A guest link code is 80 random bits (16 base32 characters) and is
-used the same way.
+`PBKDF2-HMAC-SHA256`, 16-byte random salt, password normalised with NFKC. The 32-byte result is an AES-GCM key that
+wraps the 32-byte album key (3.1). Passwords chosen by a person (secret album, password-locked shared album) use
+600,000 iterations since December 2026; such a salt is stored with the prefix `p6.` (`p6.` + base64). A salt without
+the prefix means the earlier 300,000 iterations, so older albums still open until their password is changed. A guest
+link code is 80 random bits (16 base32 characters), out of reach of guessing, so it is wrapped with 300,000
+iterations (`rewrapAlbumKey(…, link = true)`) and a salt without the prefix.
 
 ### 3.6 Sending a key to another person or device: ECIES `E1`
 The sender's ephemeral ECDH P-256 key and the recipient's public key give a 256-bit shared secret. That goes through
@@ -91,8 +94,8 @@ accepted until 2027-01-15, from older app versions.
   its own key for both sides would get matching digits.
 - **Device link:** until 27 November 2026, 4 digits from SHA-256 of the new device's public key were compared. Now
   it is not a comparison but a 6-digit code that the user types in (3.8).
-- **Trusted-person code** (`heirCode`): 16 digits from the first 8 bytes of SHA-256 of the trusted person's public
-  key (about 53 bits). The trusted person computes their code from **their own private** key (`pubFromPrivEnc`),
+- **Trusted-person code** (`heirCode`): 20 digits, the first 9 bytes of SHA-256 of the trusted person's public key
+  modulo 10^20 (about 66 bits; until December 2026 it was 16 digits from 8 bytes, about 53 bits). The trusted person computes their code from **their own private** key (`pubFromPrivEnc`),
   not from the public key the server reports. Otherwise a dishonest server could show both people the same digits
   of a substituted key.
 - **Fingerprint in the family QR code** (since December 2026, 8.1): the same 20 digits as the safety code

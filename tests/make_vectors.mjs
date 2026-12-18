@@ -37,9 +37,13 @@ export async function deterministic(C) {
   v.file_key = { key_b64: fk.raw, encrypt_bytes_b64: b64(await C.encryptBytes(text, fk.key)) };
 
   const al = await C.newAlbumKey(PASSWORD);
-  v.secret_album = { password: PASSWORD, pbkdf2_iterations: 300000, salt_b64: al.salt, wrapped_b64: al.wrapped,
-                     album_key_b64: C.rawB64(al.key),
+  // salt_stored is what the catalog keeps: "p6." + base64 marks 600,000 iterations; salt_b64 is the bare salt
+  v.secret_album = { password: PASSWORD, pbkdf2_iterations: 600000, salt_stored: al.salt, salt_b64: al.salt.slice(3),
+                     wrapped_b64: al.wrapped, album_key_b64: C.rawB64(al.key),
                      album_tag_b64: await C.albumTag(v.dedup_tag.tag_b64, al.key) };
+  // the same album key wrapped the older way (300,000 iterations, no prefix): guest link codes and albums made before 12.2026
+  const old = await C.rewrapAlbumKey(al.key, PASSWORD, true);
+  v.secret_album_legacy = { password: PASSWORD, pbkdf2_iterations: 300000, salt_b64: old.salt, wrapped_b64: old.wrapped };
 
   const sh = await C.newSharedKey();
   v.shared_album = { shared_key_b64: sh.raw, wrapped_by_master_b64: await C.wrapSharedKey(sh.key), share_code: C.shareCode() };

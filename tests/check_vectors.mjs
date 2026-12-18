@@ -50,11 +50,15 @@ ok(await C.dedupTag(new TextEncoder().encode(D.dedup_tag.data_utf8)) === D.dedup
   ok(new TextDecoder().decode(await C.decryptBytes(fromB64(D.file_key.encrypt_bytes_b64), fk)) === D.encrypt_bytes.plaintext_utf8, "file key decrypt");
 }
 {
-  const s = D.secret_album, k = await C.unlockAlbumKey(s.password, s.salt_b64, s.wrapped_b64);
+  const s = D.secret_album, k = await C.unlockAlbumKey(s.password, s.salt_stored, s.wrapped_b64);
+  ok(s.salt_stored === "p6." + s.salt_b64 && s.pbkdf2_iterations === 600000, "secret album: salt marked p6. = 600,000 iterations");
   ok(C.rawB64(k) === s.album_key_b64, "secret album: password -> album key");
   ok(await C.albumTag(D.dedup_tag.tag_b64, k) === s.album_tag_b64, "secret album: albumTag");
-  let threw = false; try { await C.unlockAlbumKey(s.password + "x", s.salt_b64, s.wrapped_b64); } catch { threw = true; }
+  let threw = false; try { await C.unlockAlbumKey(s.password + "x", s.salt_stored, s.wrapped_b64); } catch { threw = true; }
   ok(threw, "secret album: wrong password -> refused");
+  const l = D.secret_album_legacy, kl = await C.unlockAlbumKey(l.password, l.salt_b64, l.wrapped_b64);
+  ok(l.pbkdf2_iterations === 300000 && !l.salt_b64.startsWith("p6.") && C.rawB64(kl) === s.album_key_b64,
+     "secret album: salt without prefix = 300,000 iterations (older albums, guest link)");
 }
 {
   const m = E.member, priv = await C.openUserPriv(m.member_priv_enc_b64), k = await C.unwrapForMe(m.wrapped, priv);
@@ -98,7 +102,7 @@ ok(await C.dedupTag(new TextEncoder().encode(D.dedup_tag.data_utf8)) === D.dedup
   const { webcrypto } = await import("node:crypto");
   const priv = await webcrypto.subtle.importKey("pkcs8", fromB64(h.heir_priv_pkcs8_b64), { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
   ok(hex(fromB64(await C.heirOpen(h.env, h.share_b, h.share_a_enc, priv))) === D.master_key_hex, "trusted person: A + B -> master key");
-  ok(await C.heirCode(h.heir_pub_spki_b64) === h.heir_code && /^\d{4} \d{4} \d{4} \d{4}$/.test(h.heir_code), "trusted person: 16-digit check code");
+  ok(await C.heirCode(h.heir_pub_spki_b64) === h.heir_code && /^\d{4} \d{4} \d{4} \d{4} \d{4}$/.test(h.heir_code), "trusted person: 20-digit check code");
   // heir copy: the key rebuilt from the opened envelope (keyFrom) tags and decrypts exactly like the owner's master key
   const hc = D.heir_copy, label = new TextEncoder().encode(hc.label_utf8);
   const ok_ = await C.keyFrom(await C.heirOpen(h.env, h.share_b, h.share_a_enc, priv));

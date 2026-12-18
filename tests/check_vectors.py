@@ -121,6 +121,11 @@ kek = PBKDF2HMAC(hashes.SHA256(), 32, b64(s["salt_b64"]), s["pbkdf2_iterations"]
     unicodedata.normalize("NFKC", s["password"]).encode())
 album = dec(kek, b64(s["wrapped_b64"]))
 ok(album == b64(s["album_key_b64"]), "secret album: PBKDF2-SHA256 -> unwrap album key")
+ok(s["salt_stored"] == "p6." + s["salt_b64"] and s["pbkdf2_iterations"] == 600000, "secret album: salt marked p6. = 600,000 iterations")
+sl = D["secret_album_legacy"]
+kl = PBKDF2HMAC(hashes.SHA256(), 32, b64(sl["salt_b64"]), sl["pbkdf2_iterations"]).derive(
+    unicodedata.normalize("NFKC", sl["password"]).encode())
+ok(sl["pbkdf2_iterations"] == 300000 and dec(kl, b64(sl["wrapped_b64"])) == album, "secret album: older wrap, 300,000 iterations -> same key")
 at = hmac.new(dedup_key(album), b64(D["dedup_tag"]["tag_b64"]), hashlib.sha256).digest()
 ok(base64.b64encode(at).decode() == s["album_tag_b64"], "secret album: album tag")
 
@@ -252,8 +257,8 @@ ok(k2["cB"] != b64(c_), "device link: with another code the confirmation does no
 
 he = E["heir"]
 h = hashlib.sha256(b64(he["heir_pub_spki_b64"])).digest()
-c16 = str(int.from_bytes(h[:8], "big") % 10 ** 16).zfill(16)
-ok(" ".join(c16[i:i + 4] for i in range(0, 16, 4)) == he["heir_code"], "trusted person: 16-digit check code = SHA-256(pub)[:8] mod 10^16")
+c20 = str(int.from_bytes(h[:9], "big") % 10 ** 20).zfill(20)
+ok(" ".join(c20[i:i + 4] for i in range(0, 20, 4)) == he["heir_code"], "trusted person: 20-digit check code = SHA-256(pub)[:9] mod 10^20")
 mp = serialization.load_der_private_key(dec(master, b64(m["member_priv_enc_b64"])), None).public_key()
 ok(mp.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo) == b64(m["member_pub_spki_b64"]), "public key derived from the private key = published one")
 hpriv = serialization.load_der_private_key(b64(he["heir_priv_pkcs8_b64"]), None)

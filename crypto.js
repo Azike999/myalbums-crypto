@@ -25,6 +25,13 @@ window.PBCrypto = (function () {
   const subtle = crypto.subtle;
   const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   const PBKDF2_ITER = 300000;
+  /* Пароли секретных альбомов с 18.12.2026 — 600 000 итераций (аудит М19: OWASP советует для PBKDF2-SHA256 не меньше).
+     Новая соль пишется с меткой «p6.», старые обёртки (без метки) открываются прежними 300 000 — пересчитывать ничего не
+     нужно; при смене пароля альбом переходит на новое число сам. Коды ссылок на альбом (shareCode) — случайные и длинные,
+     им лишние итерации ничего не дают, и их открывает чужой телефон, у которого может быть ещё старая версия, — они
+     остаются на 300 000. Код блокировки приложения — тоже (6 цифр; честное ограничение описано у lockDerive). */
+  const PBKDF2_ITER2 = 600000, SALT2 = "p6.";
+  const saltIter = (s) => String(s).startsWith(SALT2) ? [b64dec(String(s).slice(SALT2.length)), PBKDF2_ITER2] : [b64dec(s), PBKDF2_ITER];
   const ECDH = { name: "ECDH", namedCurve: "P-256" };      // пара ключей для общих альбомов (выше return — иначе не успеет присвоиться)
 
   function b32enc(bytes) {
@@ -322,19 +329,20 @@ window.PBCrypto = (function () {
     newAlbumKey: async (password) => {
       const raw = crypto.getRandomValues(new Uint8Array(32));
       const salt = crypto.getRandomValues(new Uint8Array(16));
-      const kek = await keyPair(await pbkdf2(password, salt));
-      return { salt: b64enc(salt), wrapped: b64enc(await encWith(kek, raw)), key: await keyPair(raw) };
+      const kek = await keyPair(await pbkdf2(password, salt, PBKDF2_ITER2));
+      return { salt: SALT2 + b64enc(salt), wrapped: b64enc(await encWith(kek, raw)), key: await keyPair(raw) };
     },
     // открыть: неверный пароль → исключение от GCM
     unlockAlbumKey: async (password, salt, wrapped) => {
-      const kek = await keyPair(await pbkdf2(password, b64dec(salt)));
+      const [sb, iter] = saltIter(salt);
+      const kek = await keyPair(await pbkdf2(password, sb, iter));
       return keyPair(await decWith(kek, b64dec(wrapped)));
     },
-    // сменить пароль: тот же ключ альбома, новая обёртка
-    rewrapAlbumKey: async (albumKey, password) => {
+    // сменить пароль: тот же ключ альбома, новая обёртка. link=true — обёртка для ссылки по коду (300 000, см. PBKDF2_ITER2)
+    rewrapAlbumKey: async (albumKey, password, link) => {
       const salt = crypto.getRandomValues(new Uint8Array(16));
-      const kek = await keyPair(await pbkdf2(password, salt));
-      return { salt: b64enc(salt), wrapped: b64enc(await encWith(kek, albumKey.raw)) };
+      const kek = await keyPair(await pbkdf2(password, salt, link ? PBKDF2_ITER : PBKDF2_ITER2));
+      return { salt: (link ? "" : SALT2) + b64enc(salt), wrapped: b64enc(await encWith(kek, albumKey.raw)) };
     },
     /* ---- блокировка приложения (28.11.2026, владелец: «Делай» — код и Face ID / отпечаток на вход).
        Код из 6 цифр → PBKDF2-SHA256 (те же 300 000 итераций, соль 16 байт; к коду приписано «myalbums-lock-v1:», чтобы
@@ -502,13 +510,14 @@ window.PBCrypto = (function () {
     /* ---- сверка ключа доверенного (27.11.2026). Раньше телефон хозяина запирал половину A на открытую половину
        доверенного, взятую с сервера, без проверки: сервер, у которого и так половина B, мог подставить свою пару и собрать
        ключ. Теперь хозяин запечатывает конверт, только когда 16 цифр на его экране совпали с цифрами у доверенного
-       (сверяют голосом). 16 цифр ≈ 53 бита: подобрать пару ECDH с теми же цифрами — порядка 10^16 попыток.
+       (сверяют голосом). Было 16 цифр ≈ 53 бита — ферма GPU подобрала бы пару ECDH с теми же цифрами заранее (аудит М16,
+       18.12.2026); теперь 20 цифр ≈ 66 бит, как у кода безопасности общих альбомов (safetyCode).
        Свою открытую половину доверенный выводит из СВОЕЙ закрытой (она заперта его основным ключом), а не берёт
        со слов сервера: иначе сервер показал бы обоим одну и ту же чужую половину. */
     heirCode: async (pubB64) => {
       const h = new Uint8Array(await subtle.digest("SHA-256", b64dec(pubB64)));
-      let n = 0n; for (let i = 0; i < 8; i++) n = (n << 8n) | BigInt(h[i]);
-      return String(n % 10000000000000000n).padStart(16, "0").replace(/(\d{4})(?=\d)/g, "$1 ");
+      let n = 0n; for (let i = 0; i < 9; i++) n = (n << 8n) | BigInt(h[i]);
+      return String(n % 100000000000000000000n).padStart(20, "0").replace(/(\d{4})(?=\d)/g, "$1 ");
     },
     pubFromPrivEnc: async (privEnc) => {
       const pk = await subtle.importKey("pkcs8", await decWith(master, b64dec(privEnc)), ECDH, true, ["deriveBits"]);
@@ -554,8 +563,8 @@ window.PBCrypto = (function () {
     msg.set(head); msg.set(point, head.length); msg.set(tail, head.length + point.length);
     return b64enc(new Uint8Array(await subtle.sign("HMAC", k, msg)));
   }
-  async function pbkdf2(password, salt) {
+  async function pbkdf2(password, salt, iter) {
     const base = await subtle.importKey("raw", new TextEncoder().encode(password.normalize("NFKC")), "PBKDF2", false, ["deriveBits"]);
-    return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITER }, base, 256));
+    return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter || PBKDF2_ITER }, base, 256));
   }
 })();
